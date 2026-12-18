@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "meridian_passersby",
+  "version": "${version}",
+  "name": "经脉 - 路过的江湖人",
+  "contact": {
+    "homepage": "https://github.com/Kizunad/Kizuna-Meridian-Passersby-Addon",
+    "sources": "https://github.com/Kizunad/Kizuna-Meridian-Passersby-Addon",
+    "issues": "https://github.com/Kizunad/Kizuna-Meridian-Passersby-Addon/issues"
+  },
+  "description": "People pass by on the roads, each with business of their own: some to trade with, some to help, some to watch out for.\n路上时不时有人走过，各有各的事：有的可以做买卖，有的等人搭把手，有的要当心。",
+  "authors": [
+    "Kizunad"
+  ],
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "icon": "assets/meridian_passersby/icon.png",
+  "environment": "*",
+  "depends": {
+    "java": ">=25",
+    "minecraft": "26.2",
+    "fabricloader": ">=0.20.1",
+    "fabric-api": "*",
+    "meridian_story": "*",
+    "meridian_roads": "*",
+    "meridian_technique": "*",
+    "meridian_humanoid_host": "*",
+    "meridian_vanilla_damage": "*",
+    "meridian_currency": "*",
+    "meridian_mob_inventory": "*",
+    "meridian_medical": "*",
+    "kizuna_players_animation_mobs": "*"
+  },
+  "mixins": [
+    "meridian_passersby.mixins.json"
+  ],
+  "entrypoints": {
+    "main": [
+      "dev.kizuna.meridian.passersby.PassersbyMod"
+    ]
+  }
+}

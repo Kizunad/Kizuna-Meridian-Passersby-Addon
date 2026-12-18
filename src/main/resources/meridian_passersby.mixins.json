@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.kizuna.meridian.passersby.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "DisplayInvoker"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

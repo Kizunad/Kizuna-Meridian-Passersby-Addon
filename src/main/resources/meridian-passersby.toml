@@ -1,0 +1,30 @@
+# 路过的江湖人。时间单位「日」是玩家自己在线满 24000 刻，约 20 分钟。
+
+# 关掉以后不再有新的人过来，已经在路上的照常走完。
+enabled = true
+
+# 隔多久过来一拨，在两个数之间随机。附近没有路时间隔加倍。
+gap_min_days = 0.5
+gap_max_days = 1.0
+
+# 劫道的、被追杀的这类危险事，两次之间至少隔几日。
+danger_gap_days = 3.0
+# 玩家进世界头几日不出危险事。
+newcomer_days = 2.0
+
+# 全服同时最多几拨、几个人。
+max_groups = 3
+max_bodies = 8
+# 服务器平均每刻超过这么多毫秒时不再出新人。
+max_tick_millis = 45.0
+
+# 被追的人有理的几率，其余是理亏的。
+innocent_share = 0.6
+
+# 各种人的比重，写 0 就不出。
+[weights]
+stroller = 50.0
+scrap_buyer = 25.0
+wounded = 15.0
+robbers = 5.0
+chase = 5.0

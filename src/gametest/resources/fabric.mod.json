@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "meridian_passersby_gametest",
+  "version": "1.0.0",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "dev.kizuna.meridian.passersby.StrollerGameTest",
+      "dev.kizuna.meridian.passersby.LonePasserGameTest",
+      "dev.kizuna.meridian.passersby.RobberGameTest",
+      "dev.kizuna.meridian.passersby.ChaseGameTest"
+    ]
+  },
+  "depends": {
+    "meridian_passersby": "*"
+  }
+}
