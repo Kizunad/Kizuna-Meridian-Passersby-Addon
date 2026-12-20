@@ -5,11 +5,13 @@ import static dev.kizuna.meridian.passersby.PasserPlace.everySecond;
 import static dev.kizuna.meridian.passersby.PasserPlace.waitUntil;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidTravels;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
 import dev.kizuna.meridian.passersby.rules.PasserSettings;
 import dev.kizuna.meridian.passersby.world.PasserGroup;
 import dev.kizuna.meridian.passersby.world.PasserSchedule;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.Mob;
 
@@ -55,8 +57,10 @@ public final class StrollerGameTest {
             everySecond(test, group);
             waitUntil(test, () -> mob.position().distanceTo(stopped) > 6, () -> {
                 test.assertFalse(group.engages(place.player()), "走了还算占着玩家");
+                place.player().lookAt(EntityAnchorArgument.Anchor.EYES, mob.getEyePosition());
                 group.dismiss();
-                test.assertTrue(mob.isRemoved() && group.over(), "撤了人还在");
+                // 玩家就在跟前看着：不当面消失，转身走开，走远了才没（HumanoidVisitors.depart）。
+                test.assertTrue(group.over() && HumanoidVisitors.withdrawing(mob), "撤了人没走开");
                 place.close();
             });
         }));
