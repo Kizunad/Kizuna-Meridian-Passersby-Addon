@@ -23,6 +23,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -198,6 +199,11 @@ public final class PasserSchedule {
 
     public void struck(Mob mob, Entity attacker) {
         group(mob).ifPresent(group -> group.struck(mob, attacker));
+    }
+
+    /** 这一下由他那拨人自己的戏接手；不归这里管的人、交给通用反应的都是假。 */
+    public boolean handles(Mob mob, LivingEntity attacker) {
+        return group(mob).filter(group -> group.handles(mob, attacker)).isPresent();
     }
 
     public void slain(Mob mob, ServerPlayer killer) {

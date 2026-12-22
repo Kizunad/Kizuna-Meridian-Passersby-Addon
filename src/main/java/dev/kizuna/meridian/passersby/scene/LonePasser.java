@@ -3,6 +3,7 @@ package dev.kizuna.meridian.passersby.scene;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidTravels;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.passersby.PasserActs;
+import dev.kizuna.meridian.passersby.PasserReactions;
 import dev.kizuna.meridian.passersby.PassersbyMod;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
 import dev.kizuna.meridian.passersby.world.PasserGroup;
@@ -39,6 +40,9 @@ abstract class LonePasser extends PasserGroup {
         super(kind, level, route);
     }
 
+    /** 挨了打怎么办。 */
+    protected abstract PasserReactions reaction();
+
     /** 走多快，1 是常人步行。 */
     protected abstract double haste();
 
@@ -70,11 +74,12 @@ abstract class LonePasser extends PasserGroup {
             return false;
         }
         equip(mob.get());
+        reaction().assign(mob.get(), "");
         return true;
     }
 
     @Override
-    public final void tick() {
+    protected final void step() {
         for (Mob mob : members()) {
             live(mob);
             if (company != null) {
@@ -162,10 +167,22 @@ abstract class LonePasser extends PasserGroup {
 
     @Override
     public void struck(Mob mob, Entity attacker) {
-        // 挨了打就不再站着；怎么躲、喊什么由生人那边的通用反应接手。
+        // 被人打的，怎么躲、喊什么由通用反应接手；摔着、烫着的只是不谈了，接着走。
         dismissCompany();
-        PasserActs.rattle(mob);
-        walk(mob);
+        if (!straying(mob)) {
+            PasserActs.rattle(mob);
+            walk(mob);
+        }
+    }
+
+    @Override
+    protected double pace() {
+        return haste();
+    }
+
+    @Override
+    protected final void rejoined(Mob mob) {
+        walking(mob);
     }
 
     @Override

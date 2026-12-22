@@ -4,6 +4,7 @@ import dev.kizuna.meridian.humanoid.fabric.HumanoidTravels;
 import dev.kizuna.meridian.passersby.PasserActs;
 import dev.kizuna.meridian.passersby.PasserItems;
 import dev.kizuna.meridian.passersby.PasserProps;
+import dev.kizuna.meridian.passersby.PasserReactions;
 import dev.kizuna.meridian.passersby.PasserSkins;
 import dev.kizuna.meridian.passersby.PassersbyMod;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
@@ -19,7 +20,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -38,6 +42,10 @@ public final class WoundedTraveler extends LonePasser {
     /** 跛行约每秒一格，跟剪辑的步幅对上，再快脚就打滑。 */
     private static final double LIMP = 0.25;
     private static final double BANDAGED = 0.85;
+    /** 没裹伤就逃命，腿拖着跑不快；速度随它的平方走，约是好腿的一半。 */
+    private static final AttributeModifier LAME = new AttributeModifier(
+            Identifier.fromNamespaceAndPath(PassersbyMod.MOD_ID, "lame"), -0.3,
+            AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     private static final int PONDER = 600;
     /** 坐下裹伤多少刻。 */
     static final int DRESSING = 80;
@@ -65,6 +73,11 @@ public final class WoundedTraveler extends LonePasser {
 
     public WoundedTraveler(ServerLevel level, PasserRoute route) {
         super(PasserKind.WOUNDED, level, route);
+    }
+
+    @Override
+    protected PasserReactions reaction() {
+        return PasserReactions.WOUNDED;
     }
 
     @Override
@@ -218,6 +231,23 @@ public final class WoundedTraveler extends LonePasser {
             say(mob, player, KEY + line);
             Purse.give(mob, player, GIFT);
         }
+    }
+
+    @Override
+    protected double pace() {
+        return tended ? BANDAGED : LIMP;
+    }
+
+    @Override
+    protected void startled(Mob mob, LivingEntity attacker) {
+        if (!tended) {
+            mob.getAttribute(Attributes.MOVEMENT_SPEED).addOrUpdateTransientModifier(LAME);
+        }
+    }
+
+    @Override
+    protected void walking(Mob mob) {
+        mob.getAttribute(Attributes.MOVEMENT_SPEED).removeModifier(LAME.id());
     }
 
     @Override

@@ -8,6 +8,7 @@ import dev.kizuna.meridian.passersby.PasserActs;
 import dev.kizuna.meridian.passersby.PasserArms;
 import dev.kizuna.meridian.passersby.PasserItems;
 import dev.kizuna.meridian.passersby.PasserProps;
+import dev.kizuna.meridian.passersby.PasserReactions;
 import dev.kizuna.meridian.passersby.PasserSkins;
 import dev.kizuna.meridian.passersby.PassersbyMod;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
@@ -25,6 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 
 /**
@@ -94,6 +96,7 @@ public final class RobberGang extends PasserGroup {
             SKINS.get(i).dress(mob.get());
             (i == 0 ? PasserArms.SABER : PasserArms.STAFF).hand(mob.get());
             PasserActs.cast(mob.get());
+            PasserReactions.ROBBERS.assign(mob.get(), id().toString());
             mob.get().setCustomName(Component.translatable(KEY + (i == 0 ? "name" : "lackey")));
         }
         // 三个人缺一个也不成一伙，全撤掉，这一拨当没来。
@@ -115,12 +118,13 @@ public final class RobberGang extends PasserGroup {
     }
 
     @Override
-    public void tick() {
+    protected void step() {
         if (stage == Stage.FIGHTING) {
             fight();
             return;
         }
-        if (standing().isEmpty() || stage == Stage.DONE) {
+        // 有人正跟别的什么打着，等他打完再说。
+        if (standing().isEmpty() || stage == Stage.DONE || standing().stream().anyMatch(this::straying)) {
             return;
         }
         if (stage != Stage.ROAMING && (victim.isRemoved() || !victim.isAlive())) {
@@ -315,12 +319,21 @@ public final class RobberGang extends PasserGroup {
     @Override
     public void struck(Mob mob, Entity attacker) {
         // 谁先动手就跟谁打，亮相做到一半也不等了；已经打着、已经在撤的不重来。
-        boolean onRoad = HumanoidTravels.phase(mob.getUUID()).isPresent();
-        if (attacker instanceof ServerPlayer player && onRoad && stage != Stage.FIGHTING
-                && !player.isCreative()) {
-            victim = player;
+        if (stage != Stage.FIGHTING && takesOn(mob, attacker)) {
+            victim = (ServerPlayer) attacker;
             provoke(0);
         }
+    }
+
+    /** 头目还在，又是玩家动的手：一伙人正经跟他打一场。头目没了的、被怪打的各自还手。 */
+    private boolean takesOn(Mob mob, Entity attacker) {
+        return attacker instanceof ServerPlayer player && !player.isCreative() && boss.isAlive()
+                && HumanoidTravels.phase(mob.getUUID()).isPresent();
+    }
+
+    @Override
+    protected boolean defends(Mob mob, LivingEntity attacker) {
+        return stage == Stage.FIGHTING || takesOn(mob, attacker);
     }
 
     @Override

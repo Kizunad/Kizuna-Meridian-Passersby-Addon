@@ -8,7 +8,8 @@
       "dev.kizuna.meridian.passersby.StrollerGameTest",
       "dev.kizuna.meridian.passersby.LonePasserGameTest",
       "dev.kizuna.meridian.passersby.RobberGameTest",
-      "dev.kizuna.meridian.passersby.ChaseGameTest"
+      "dev.kizuna.meridian.passersby.ChaseGameTest",
+      "dev.kizuna.meridian.passersby.ReactionGameTest"
     ]
   },
   "depends": {

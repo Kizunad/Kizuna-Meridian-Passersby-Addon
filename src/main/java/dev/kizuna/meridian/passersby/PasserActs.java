@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.passersby;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.playeranimation.mobs.MobAnimationServer;
 import dev.kizuna.playeranimation.mobs.MobClipIndex;
@@ -264,6 +265,7 @@ public final class PasserActs {
             act.movedAt = now;
         }
         boolean wanted = act.gait != null && now >= act.rattledUntil && mob.getTarget() == null && !mob.isInWater()
+                && !HumanoidReactions.busy(mob) && !HumanoidVisitors.fleeing(mob)
                 && (moving || act.striding && !mob.isNoAi() && now - act.movedAt < STILL);
         if (!wanted) {
             stand(act);

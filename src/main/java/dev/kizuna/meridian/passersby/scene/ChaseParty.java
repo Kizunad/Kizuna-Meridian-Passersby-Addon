@@ -6,6 +6,7 @@ import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import dev.kizuna.meridian.passersby.PasserActs;
 import dev.kizuna.meridian.passersby.PasserArms;
 import dev.kizuna.meridian.passersby.PasserItems;
+import dev.kizuna.meridian.passersby.PasserReactions;
 import dev.kizuna.meridian.passersby.PasserSkins;
 import dev.kizuna.meridian.passersby.PassersbyMod;
 import dev.kizuna.meridian.passersby.rules.ChaseRules;
@@ -33,6 +34,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -140,6 +142,7 @@ public final class ChaseParty extends PasserGroup {
         PasserSkins.RUNAWAY.dress(fugitive);
         PasserActs.cast(fugitive);
         PasserActs.gait(fugitive, "runaway");
+        PasserReactions.RUNAWAY.assign(fugitive, "");
         fugitive.setCustomName(Component.translatable(KEY + "name"));
         if (!innocent) {
             fugitive.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(PasserItems.SEALED_BUNDLE));
@@ -155,6 +158,7 @@ public final class ChaseParty extends PasserGroup {
                 (innocent ? PasserSkins.HIRED_THUG : PasserSkins.PAWNSHOP_GUARD).dress(mob);
                 (innocent ? PasserArms.AXE : PasserArms.SABER).hand(mob);
                 PasserActs.cast(mob);
+                PasserReactions.CHASERS.assign(mob, id().toString());
                 mob.setCustomName(Component.translatable(KEY + (innocent ? "thug" : "guard")));
             });
         }
@@ -179,7 +183,7 @@ public final class ChaseParty extends PasserGroup {
     }
 
     @Override
-    public void tick() {
+    protected void step() {
         if (stage == Stage.FIGHTING) {
             fight();
             return;
@@ -191,6 +195,10 @@ public final class ChaseParty extends PasserGroup {
             if (now() >= until) {
                 getUp();
             }
+            return;
+        }
+        // 追的人正跟别的什么打着，等他们打完再说。
+        if (chasers().stream().anyMatch(this::straying)) {
             return;
         }
         // 往岔路去的那个早走没影了，追的人照样要来问一句。
@@ -473,7 +481,8 @@ public final class ChaseParty extends PasserGroup {
     private void relieve(Mob chief) {
         sheathe(chief);
         ItemStack bundle = fugitive.getItemBySlot(EquipmentSlot.OFFHAND);
-        if (!bundle.isEmpty()) {
+        // 半道上挨了打跑掉的，包袱还在他自己怀里。
+        if (!bundle.isEmpty() && !bolted()) {
             chief.setItemSlot(EquipmentSlot.OFFHAND, bundle.copy());
             chief.setDropChance(EquipmentSlot.OFFHAND, 0);
             fugitive.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
@@ -552,8 +561,17 @@ public final class ChaseParty extends PasserGroup {
         }
     }
 
+    /** 逃的人已经不在这场戏里了：挨了打自己跑了，或者没了。 */
+    private boolean bolted() {
+        return !fugitive.isAlive() || HumanoidTravels.phase(fugitive.getUUID()).isEmpty();
+    }
+
     /** 没护住：他挨了打，坐在原地。追的人已经自己走远。 */
     private void lost() {
+        if (bolted()) {
+            finish();
+            return;
+        }
         patron = null;
         fugitive.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
         sprawl();
@@ -562,6 +580,14 @@ public final class ChaseParty extends PasserGroup {
     private void thank(boolean won) {
         if (!fugitive.isAlive()) {
             LOGGER.info("追杀 {}：打完的时候逃的人已经不在了", id());
+            finish();
+            return;
+        }
+        if (bolted()) {
+            // 打的时候带到了他，他自己跑了：追的人照样是玩家打退的，谢就没人谢了。
+            if (won) {
+                book(Act.DROVE_OFF);
+            }
             finish();
             return;
         }
@@ -652,10 +678,9 @@ public final class ChaseParty extends PasserGroup {
 
     @Override
     public void struck(Mob mob, Entity attacker) {
-        boolean open = stage == Stage.FLEEING || stage == Stage.TURNING || stage == Stage.PLEADING
-                || stage == Stage.CONFRONTED || stage == Stage.ARRESTING;
         // 打追的人就是站在逃的人这边。
-        if (attacker instanceof ServerPlayer player && mob != fugitive && open && !player.isCreative()) {
+        if (takesOn(mob, attacker)) {
+            var player = (ServerPlayer) attacker;
             if (patron != null && patron != player) {
                 StoryEncounters.withdraw(patron);
             }
@@ -664,6 +689,29 @@ public final class ChaseParty extends PasserGroup {
             }
             patron = player;
             provoked = true;
+        }
+    }
+
+    /** 戏还没演完，玩家来打追的人：两边正经打一场。演完了的、被怪打的各自还手。 */
+    private boolean takesOn(Mob mob, Entity attacker) {
+        boolean open = stage == Stage.FLEEING || stage == Stage.TURNING || stage == Stage.PLEADING
+                || stage == Stage.CONFRONTED || stage == Stage.ARRESTING;
+        return open && mob != fugitive && fugitive.isAlive() && attacker instanceof ServerPlayer player
+                && !player.isCreative() && HumanoidTravels.phase(mob.getUUID()).isPresent();
+    }
+
+    @Override
+    protected boolean defends(Mob mob, LivingEntity attacker) {
+        return mob != fugitive && stage == Stage.FIGHTING || takesOn(mob, attacker);
+    }
+
+    @Override
+    protected void startled(Mob mob, LivingEntity attacker) {
+        // 逃的人挨了打就谁也不信了，自己跑；追的人丢了人，接着走他们的路。打着的那一场照旧打完。
+        if (mob == fugitive && stage != Stage.FIGHTING && stage != Stage.DONE) {
+            chasers().forEach(PasserActs::drop);
+            chasers().forEach(chaser -> HumanoidTravels.resume(chaser.getUUID()));
+            finish();
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.passersby;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.passersby.rules.PasserSettings;
 import dev.kizuna.meridian.passersby.world.PasserSchedule;
 import dev.kizuna.meridian.story.api.StoryEncounters;
@@ -28,6 +29,7 @@ public final class PassersbyMod implements ModInitializer {
         PasserProps.register();
         PasserSkins.register();
         PasserActs.register();
+        PasserReactions.register();
         var schedule = new PasserSchedule(PasserSettings.load(FabricLoader.getInstance().getConfigDir().resolve(CONFIG)));
         ServerTickEvents.END_SERVER_TICK.register(schedule::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> schedule.clear());
@@ -46,6 +48,8 @@ public final class PassersbyMod implements ModInitializer {
                 schedule.struck(mob, source.getEntity());
             }
         });
+        // 通用反应动手以前先问：这一下归不归他们自己的戏接（劫道的、追兵和玩家打的那一场）。
+        HumanoidReactions.STRUCK.register((mob, attacker, source) -> schedule.handles(mob, attacker));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof Mob mob && source.getEntity() instanceof ServerPlayer killer) {
                 schedule.slain(mob, killer);

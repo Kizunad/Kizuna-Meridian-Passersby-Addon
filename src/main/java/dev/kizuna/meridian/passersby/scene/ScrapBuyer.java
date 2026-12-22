@@ -7,6 +7,7 @@ import dev.kizuna.meridian.passersby.PasserActs;
 import dev.kizuna.meridian.passersby.PasserItems;
 import dev.kizuna.meridian.passersby.PasserProps;
 import dev.kizuna.meridian.passersby.PasserProps.Ground;
+import dev.kizuna.meridian.passersby.PasserReactions;
 import dev.kizuna.meridian.passersby.PasserSkins;
 import dev.kizuna.meridian.passersby.PassersbyMod;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
@@ -68,6 +69,11 @@ public final class ScrapBuyer extends LonePasser {
     public ScrapBuyer(ServerLevel level, PasserRoute route) {
         super(PasserKind.SCRAP_BUYER, level, route);
         carriesScroll = level.getRandom().nextDouble() < SCROLL_CHANCE;
+    }
+
+    @Override
+    protected PasserReactions reaction() {
+        return PasserReactions.SCRAP_BUYER;
     }
 
     @Override

@@ -75,6 +75,8 @@ public final class PasserRecording implements FabricClientGameTest {
     private static final int ARRIVAL = 200;
     /** 走开以后再跟拍这么久。 */
     private static final int WALK_OFF = 100;
+    /** 挨了打以后跟拍这么久。 */
+    private static final int FLIGHT = 140;
     private static final double SMOOTH = 0.12;
     private static final double EYE = 1.62;
     /** 走到离玩家这么近才开始录，前面一大段赶路不要。 */
@@ -122,6 +124,15 @@ public final class PasserRecording implements FabricClientGameTest {
                     "gesture_passer_chaser_demand", "gesture_passer_chaser_stand_down");
             slot = film(new Take(context, host, "chase-hand", slot), PasserKind.CHASE, guilty, this::hand,
                     "gesture_passer_runaway_clutch", "gesture_passer_chaser_stand_down");
+            slot = film(new Take(context, host, "struck-stroller", slot), PasserKind.STROLLER, schedule, this::struckOnce,
+                    "gesture_react_panic");
+            slot = film(new Take(context, host, "struck-wounded", slot), PasserKind.WOUNDED, schedule, this::struckOnce,
+                    "gesture_react_panic");
+            slot = film(new Take(context, host, "struck-scrap", slot), PasserKind.SCRAP_BUYER, schedule, this::struckTwice,
+                    "gesture_react_guard_plead");
+            slot = film(new Take(context, host, "struck-runaway", slot), PasserKind.CHASE, schedule, this::struckRunaway,
+                    "gesture_react_panic");
+            slot = film(new Take(context, host, "struck-chaser", slot), PasserKind.CHASE, guilty, this::struckChaser);
             // 名气一涨就一直在，放在最后拍。
             host.runOnServer(server -> makeName(player(server)));
             slot = film(new Take(context, host, "robbers-fame", slot), PasserKind.ROBBERS, schedule, this::renowned,
@@ -198,7 +209,7 @@ public final class PasserRecording implements FabricClientGameTest {
 
     private void wounded(Take take) {
         take.give(new ItemStack(item(CLOTH)));
-        take.near(6);
+        take.near(8);
         take.talk();
         take.idle(90);
         take.click("wounded.option.tend");
@@ -243,6 +254,44 @@ public final class PasserRecording implements FabricClientGameTest {
         take.idle(60);
         take.click("chase.option.hand");
         take.walkOff();
+    }
+
+    /** 叫住了打一下：惊一下，喊着跑远。 */
+    private void struckOnce(Take take) {
+        take.near(8);
+        take.talk();
+        take.idle(40);
+        take.hit(0);
+        take.idle(FLIGHT);
+    }
+
+    /** 收旧货的：落了担挨一下，护着求；再挨一下，扔下担子跑。 */
+    private void struckTwice(Take take) {
+        take.near(8);
+        take.talk();
+        take.idle(80);
+        take.hit(0);
+        take.idle(60);
+        take.hit(0);
+        take.idle(FLIGHT);
+    }
+
+    private void struckRunaway(Take take) {
+        take.offered("chase.option.protect");
+        take.idle(40);
+        take.hit(0);
+        take.idle(FLIGHT);
+    }
+
+    /** 人已经交出去了，再去打追的人：他回身还手，同伙也上。 */
+    private void struckChaser(Take take) {
+        take.offered("chase.option.hand");
+        take.click("chase.option.hand");
+        take.until("没散场", server -> !take.group.engages(player(server)));
+        take.idle(WALK_OFF);
+        take.focus = 1;
+        take.hit(1);
+        take.idle(FLIGHT);
     }
 
     private static Item item(Identifier id) {
@@ -325,8 +374,8 @@ public final class PasserRecording implements FabricClientGameTest {
                 }
             } catch (IOException error) {
                 throw new UncheckedIOException(error);
-            } catch (IllegalStateException failure) {
-                FAULTS.add(failure.getMessage());
+            } catch (RuntimeException failure) {
+                FAULTS.add(name + "：" + failure);
             } finally {
                 try {
                     Files.writeString(rowsAt, "frame\tworld_tick\tdistance\tentity:clip@seconds/weight\n"
@@ -397,6 +446,7 @@ public final class PasserRecording implements FabricClientGameTest {
         /** 等他从旁边过，玩家迎上去站到跟前；离得最近的时候停得最自然。 */
         void near(double within) {
             until("没从旁边过", server -> {
+                isTrue(!group.members().isEmpty(), "%s：人走远了也没近到 %s 格", name, within + 6);
                 var mob = group.members().getFirst();
                 var player = player(server);
                 if (mob.distanceTo(player) > within + 6) {
@@ -436,6 +486,21 @@ public final class PasserRecording implements FabricClientGameTest {
             CHAT.clear();
             context.runOnClient(client -> client.getConnection().send(
                     new ServerboundCustomClickActionPacket(click.id(), click.payload())));
+            frame();
+        }
+
+        /** 走到他跟前打一下。 */
+        void hit(int member) {
+            host.runOnServer(server -> {
+                Mob mob = group.members().get(member);
+                var player = player(server);
+                if (mob.distanceTo(player) > REACH / 2) {
+                    player.teleportTo(server.overworld(), mob.getX() + 1.6, mob.getY(), mob.getZ(), Set.of(), 90F, 0F, false);
+                }
+                player.swing(InteractionHand.MAIN_HAND, true /* updateSelf */);
+                mob.invulnerableTime = 0;
+                mob.hurtServer(server.overworld(), server.overworld().damageSources().playerAttack(player), 1);
+            });
             frame();
         }
 

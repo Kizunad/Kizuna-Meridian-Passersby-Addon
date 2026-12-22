@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.passersby.scene;
 
+import dev.kizuna.meridian.passersby.PasserReactions;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
 import dev.kizuna.meridian.passersby.world.PasserRoute;
 import dev.kizuna.meridian.story.fabric.StorySkins;
@@ -22,6 +23,11 @@ public final class Stroller extends LonePasser {
     public Stroller(ServerLevel level, PasserRoute route) {
         super(PasserKind.STROLLER, level, route);
         talkative = level.getRandom().nextDouble() < TALKATIVE;
+    }
+
+    @Override
+    protected PasserReactions reaction() {
+        return PasserReactions.STROLLER;
     }
 
     @Override
