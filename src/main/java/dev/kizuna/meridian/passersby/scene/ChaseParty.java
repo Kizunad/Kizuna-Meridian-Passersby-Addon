@@ -134,7 +134,14 @@ public final class ChaseParty extends PasserGroup {
         if (start.isEmpty()) {
             return false;
         }
-        var runner = send(start.get(), new HumanoidVisitors.Guest<>(EntityTypes.VILLAGER, null), RUN);
+        List<BlockPos> taken = new ArrayList<>(List.of(start.get()));
+        for (int i = 0; i < CHASERS; i++) {
+            HumanoidTravels.beside(level(), start.get(), taken).ifPresent(taken::add);
+        }
+        // 最靠前的那处给逃的人：追的人走得慢，挡在他前头的话会被他一路顶着走。
+        BlockPos lead = foremost(taken);
+        taken.remove(lead);
+        var runner = send(lead, new HumanoidVisitors.Guest<>(EntityTypes.VILLAGER, null), RUN);
         if (runner.isEmpty()) {
             return false;
         }
@@ -148,12 +155,8 @@ public final class ChaseParty extends PasserGroup {
             fugitive.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(PasserItems.SEALED_BUNDLE));
             fugitive.setDropChance(EquipmentSlot.OFFHAND, 0);
         }
-        List<BlockPos> taken = new ArrayList<>(List.of(start.get()));
-        for (int i = 0; i < CHASERS; i++) {
-            HumanoidTravels.beside(level(), start.get(), taken).ifPresent(taken::add);
-        }
-        for (int i = 1; i < taken.size(); i++) {
-            var tier = i == 1 ? HumanoidTier.WANDERING_QI : HumanoidTier.MORTAL;
+        for (int i = 0; i < taken.size(); i++) {
+            var tier = i == 0 ? HumanoidTier.WANDERING_QI : HumanoidTier.MORTAL;
             send(taken.get(i), new HumanoidVisitors.Guest<>(EntityTypes.VINDICATOR, tier), TRACK).ifPresent(mob -> {
                 (innocent ? PasserSkins.HIRED_THUG : PasserSkins.PAWNSHOP_GUARD).dress(mob);
                 (innocent ? PasserArms.AXE : PasserArms.SABER).hand(mob);
@@ -167,6 +170,24 @@ public final class ChaseParty extends PasserGroup {
             return false;
         }
         return true;
+    }
+
+    /** 这几处里沿路最靠前的一处；一样靠前的取头一个。 */
+    private BlockPos foremost(List<BlockPos> spots) {
+        BlockPos from = route().points().get(route().start());
+        BlockPos to = route().points().get(route().start() + 1);
+        BlockPos best = spots.getFirst();
+        for (BlockPos spot : spots) {
+            if (along(from, to, spot) > along(from, to, best)) {
+                best = spot;
+            }
+        }
+        return best;
+    }
+
+    private static long along(BlockPos from, BlockPos to, BlockPos spot) {
+        return (long) (to.getX() - from.getX()) * (spot.getX() - from.getX())
+                + (long) (to.getZ() - from.getZ()) * (spot.getZ() - from.getZ());
     }
 
     private List<Mob> chasers() {

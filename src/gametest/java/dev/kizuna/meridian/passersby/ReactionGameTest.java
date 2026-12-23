@@ -161,7 +161,8 @@ public final class ReactionGameTest {
         Mob beast = bitten(place, mob);
         for (LivingEntity one : List.of(mob, ally)) {
             test.assertTrue(phases((Mob) one).equals(List.of(Phase.FIGHTING)) && ((Mob) one).getTarget() == beast,
-                    "没还手：" + phases((Mob) one) + "，盯着 " + ((Mob) one).getTarget());
+                    "没还手：" + phases((Mob) one) + "，盯着 " + ((Mob) one).getTarget() + "，血 " + one.getHealth()
+                            + "，离挨打的 " + one.distanceTo(mob) + " 格");
         }
         beast.discard();
         // 玩家还站在跟前的话，劫道的一回到路上就又拦上来，看不出接着赶路。

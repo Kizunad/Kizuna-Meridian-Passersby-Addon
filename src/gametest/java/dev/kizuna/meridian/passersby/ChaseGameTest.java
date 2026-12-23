@@ -8,6 +8,7 @@ import static dev.kizuna.meridian.passersby.PasserPlace.waitUntil;
 import static dev.kizuna.meridian.passersby.PasserPlace.wear;
 
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidTravels;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
 import dev.kizuna.meridian.passersby.rules.PasserSettings;
 import dev.kizuna.meridian.passersby.world.PasserGroup;
@@ -15,6 +16,7 @@ import dev.kizuna.meridian.passersby.world.PasserSchedule;
 import dev.kizuna.meridian.story.api.StoryEncounters;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -23,6 +25,10 @@ import net.minecraft.world.entity.Mob;
 /** 被追杀的：他跑到玩家跟前求救，追的人随后赶到；护着、交人、指错路、不管，各有各的收场。 */
 public final class ChaseGameTest {
     private static final String KEY = "passer.meridian_passersby.chase.";
+    /** 同伙隔这么远以内才听得见挨打。 */
+    private static final double TOGETHER = 20;
+    /** 并排现身时，方向斜一点也会差出这么多。 */
+    private static final double ABREAST = 0.5;
 
     /** 有理没理由配置里的比例定死。 */
     private static PasserSchedule schedule(boolean innocent) {
@@ -57,6 +63,36 @@ public final class ChaseGameTest {
             everySecond(test, group);
             waitUntil(test, () -> scene.heard("plea." + (innocent ? "innocent" : "guilty")), () -> then.accept(scene));
         });
+    }
+
+    /** 追的人现身时挡在他前头，会被他一路顶着走，另一个落在后头二十多格，同伙挨打也听不见。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void pursuersStayBehindTheRunaway(GameTestHelper test) {
+        PasserPlace place = PasserPlace.open(test, 30);
+        place.send(schedule(true), PasserKind.CHASE, group -> {
+            BlockPos goal = HumanoidTravels.ahead(group.members().getFirst().getUUID()).getLast();
+            assertBehind(test, group, goal, "现身时");
+            place.meet(group, runner -> {
+                assertBehind(test, group, goal, "碰上玩家时");
+                Mob chief = group.members().get(1);
+                Mob second = group.members().get(2);
+                test.assertTrue(chief.distanceTo(second) < TOGETHER, "两名追兵隔了 " + chief.distanceTo(second) + " 格");
+                group.dismiss();
+                place.close();
+            });
+        });
+    }
+
+    private static void assertBehind(GameTestHelper test, PasserGroup group, BlockPos goal, String when) {
+        double runner = toGoal(group.members().getFirst(), goal);
+        for (Mob chaser : group.members().subList(1, group.members().size())) {
+            test.assertTrue(toGoal(chaser, goal) > runner - ABREAST, when + "追的人跑在逃的人前头 "
+                    + (runner - toGoal(chaser, goal)) + " 格");
+        }
+    }
+
+    private static double toGoal(Mob mob, BlockPos goal) {
+        return Math.hypot(goal.getX() + 0.5 - mob.getX(), goal.getZ() + 0.5 - mob.getZ());
     }
 
     @GameTest(maxTicks = TIMEOUT)
