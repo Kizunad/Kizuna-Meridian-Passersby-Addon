@@ -8,6 +8,7 @@ import dev.kizuna.meridian.passersby.PassersbyMod;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
 import dev.kizuna.meridian.passersby.world.PasserGroup;
 import dev.kizuna.meridian.passersby.world.PasserRoute;
+import dev.kizuna.meridian.social.Social;
 import dev.kizuna.meridian.story.api.StoryEncounters;
 import java.util.HashSet;
 import java.util.List;
@@ -55,6 +56,11 @@ abstract class LonePasser extends PasserGroup {
     /** 已经站住、转向这名玩家，开口。 */
     protected abstract void meet(Mob mob, ServerPlayer player);
 
+    /** 叫住他以后归江湖往来的搭话窗管：站住、答话、放他走都在那边，这里不再留人。 */
+    protected boolean social() {
+        return false;
+    }
+
     /** 没等到回话就要走了，说一句；不说就什么也不做。 */
     protected void unanswered(Mob mob, ServerPlayer player) { }
 
@@ -92,6 +98,12 @@ abstract class LonePasser extends PasserGroup {
             if (HumanoidTravels.phase(mob.getUUID()).isEmpty()) {
                 continue;
             }
+            // 正在搭话窗里谈着：谈着的这位已经算见过，别再对他说路过的那句。
+            var talk = Social.talk(mob);
+            if (talk.isPresent()) {
+                seen.add(talk.get().player().getUUID());
+                continue;
+            }
             for (ServerPlayer player : level().players()) {
                 if (!player.isSpectator() && player.distanceTo(mob) <= NEAR && mob.hasLineOfSight(player)
                         && seen.add(player.getUUID())) {
@@ -103,6 +115,10 @@ abstract class LonePasser extends PasserGroup {
 
     @Override
     public final void talk(ServerPlayer player, Mob mob) {
+        if (social()) {
+            Social.approach(player, mob);
+            return;
+        }
         if (company != null || HumanoidTravels.phase(mob.getUUID()).isEmpty()) {
             return;
         }

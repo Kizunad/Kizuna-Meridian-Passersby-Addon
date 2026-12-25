@@ -21,10 +21,11 @@ dependencies {
     minecraft libs.minecraft
     implementation libs.fabric.loader
     implementation libs.fabric.api
-    // 路从铺路查；人走路、开打归生人；品德账、人情、选项按钮、皮肤归剧情；钱走铜钱银两；动作标签归 PA-Mobs；配置读写归 Framework。
+    // 路从铺路查；叫住闲路人说话归江湖往来；人走路、开打归生人；品德账、人情、选项按钮、皮肤归剧情；钱走铜钱银两；动作标签归 PA-Mobs；配置读写归 Framework。
     // Kizuna 附属之间一律硬依赖，开发运行由完整装配装入同一批安装 JAR。
     compileOnly files(kizunaWorkspace.artifact('framework', 'server', false),
             kizunaWorkspace.artifact('roads', '', false),
+            kizunaWorkspace.artifact('social', '', false),
             kizunaWorkspace.artifact('technique', 'shared', false),
             kizunaWorkspace.artifact('technique', 'server', false),
             kizunaWorkspace.artifact('technique', 'fabric', false),

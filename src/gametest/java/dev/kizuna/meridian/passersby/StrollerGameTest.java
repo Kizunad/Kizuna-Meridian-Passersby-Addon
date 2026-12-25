@@ -10,6 +10,8 @@ import dev.kizuna.meridian.passersby.rules.PasserKind;
 import dev.kizuna.meridian.passersby.rules.PasserSettings;
 import dev.kizuna.meridian.passersby.world.PasserGroup;
 import dev.kizuna.meridian.passersby.world.PasserSchedule;
+import dev.kizuna.meridian.social.Social;
+import dev.kizuna.meridian.social.rules.TalkRules;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -52,11 +54,14 @@ public final class StrollerGameTest {
                     "答的话不对：" + place.heard());
             test.assertTrue(HumanoidTravels.phase(mob.getUUID()).filter(HumanoidTravels.Phase.PAUSED::equals).isPresent(),
                     "叫住了没站下");
-            test.assertTrue(group.engages(place.player()), "谈着却不算占着玩家");
+            test.assertTrue(Social.talking(place.player()) && Social.talk(mob).isPresent(), "叫住了没进搭话");
             var stopped = mob.position();
             everySecond(test, group);
+            // 玩家告辞：他做完告辞的手势接着走原来的路。
+            Social.talk(mob).orElseThrow().end(TalkRules.End.LEFT);
+            test.assertFalse(Social.talking(place.player()), "告辞了还算谈着");
+            test.assertTrue(place.heard().size() == 1, "闲路人告辞时不该另说一句：" + place.heard());
             waitUntil(test, () -> mob.position().distanceTo(stopped) > 6, () -> {
-                test.assertFalse(group.engages(place.player()), "走了还算占着玩家");
                 place.player().lookAt(EntityAnchorArgument.Anchor.EYES, mob.getEyePosition());
                 group.dismiss();
                 // 玩家就在跟前看着：不当面消失，转身走开，走远了才没（HumanoidVisitors.depart）。

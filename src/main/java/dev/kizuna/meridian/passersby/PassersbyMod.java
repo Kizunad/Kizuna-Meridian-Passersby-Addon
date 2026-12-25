@@ -2,6 +2,7 @@ package dev.kizuna.meridian.passersby;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.passersby.rules.PasserSettings;
+import dev.kizuna.meridian.passersby.scene.Stroller;
 import dev.kizuna.meridian.passersby.world.PasserSchedule;
 import dev.kizuna.meridian.story.api.StoryEncounters;
 import dev.kizuna.meridian.vanilla.fabric.LethalHitVeto;
@@ -30,6 +31,7 @@ public final class PassersbyMod implements ModInitializer {
         PasserSkins.register();
         PasserActs.register();
         PasserReactions.register();
+        Stroller.register();
         var schedule = new PasserSchedule(PasserSettings.load(FabricLoader.getInstance().getConfigDir().resolve(CONFIG)));
         ServerTickEvents.END_SERVER_TICK.register(schedule::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> schedule.clear());
@@ -66,7 +68,7 @@ public final class PassersbyMod implements ModInitializer {
                 schedule.downed((ServerPlayer) hit.target(), hit.attacker());
             }
         });
-        // 右键路人是搭话，不弹原版村民的交易界面。
+        // 右键路人是搭话，不弹原版村民的交易界面。闲路人登记成了江湖往来的人物，那边排在前面先接走，到不了这里。
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (!(entity instanceof Mob mob) || !schedule.passing(mob)) {
                 return InteractionResult.PASS;

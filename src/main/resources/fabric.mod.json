@@ -22,6 +22,7 @@
     "fabric-api": "*",
     "meridian_story": "*",
     "meridian_roads": "*",
+    "meridian_social": "*",
     "meridian_technique": "*",
     "meridian_humanoid_host": "*",
     "meridian_vanilla_damage": "*",
