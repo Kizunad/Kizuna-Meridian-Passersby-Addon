@@ -78,6 +78,10 @@ public final class PasserRecording implements FabricClientGameTest {
     /** 挨了打以后跟拍这么久。 */
     private static final int FLIGHT = 140;
     private static final double SMOOTH = 0.12;
+    /** 贴身跟拍逃跑的人：离他这么远，人占画面高度约六成。 */
+    private static final double CLOSE = 2.75;
+    /** 跑起来一刻三成格，照平时那么慢地跟会落下两格多，人就出画了。 */
+    private static final double CLOSE_SMOOTH = 0.6;
     private static final double EYE = 1.62;
     /** 走到离玩家这么近才开始录，前面一大段赶路不要。 */
     private static final double ROLLING = 18;
@@ -124,9 +128,9 @@ public final class PasserRecording implements FabricClientGameTest {
                     "gesture_passer_chaser_demand", "gesture_passer_chaser_stand_down");
             slot = film(new Take(context, host, "chase-hand", slot), PasserKind.CHASE, guilty, this::hand,
                     "gesture_passer_runaway_clutch", "gesture_passer_chaser_stand_down");
-            slot = film(new Take(context, host, "struck-stroller", slot), PasserKind.STROLLER, schedule, this::struckOnce,
+            slot = film(new Take(context, host, "struck-stroller", slot).close(), PasserKind.STROLLER, schedule, this::struckOnce,
                     "gesture_react_panic");
-            slot = film(new Take(context, host, "struck-wounded", slot), PasserKind.WOUNDED, schedule, this::struckOnce,
+            slot = film(new Take(context, host, "struck-wounded", slot).close(), PasserKind.WOUNDED, schedule, this::struckOnce,
                     "gesture_react_panic");
             slot = film(new Take(context, host, "struck-scrap", slot), PasserKind.SCRAP_BUYER, schedule, this::struckTwice,
                     "gesture_react_guard_plead");
@@ -332,6 +336,7 @@ public final class PasserRecording implements FabricClientGameTest {
         private int focus;
         private boolean rolling;
         private double rollAt = ROLLING;
+        private boolean close;
 
         Take(ClientGameTestContext context, TestServerContext host, String name, int slot) {
             this.context = context;
@@ -343,6 +348,12 @@ public final class PasserRecording implements FabricClientGameTest {
         /** 走到离玩家这么近就开录。 */
         Take from(double distance) {
             rollAt = distance;
+            return this;
+        }
+
+        /** 镜头贴着人拍，正面那个机位跑在他前头。 */
+        Take close() {
+            close = true;
             return this;
         }
 
@@ -625,9 +636,9 @@ public final class PasserRecording implements FabricClientGameTest {
             var followed = client.level.getEntity(cast.get(focus));
             Vec3 lead = (followed != null && followed.isAlive() ? followed : mobs.getFirst()).position();
             // 只框离领头的近的几个，追的人还远着就先不管。
-            var close = mobs.stream().map(Entity::position).filter(at -> at.distanceTo(lead) < 8).toList();
-            Vec3 them = close.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / close.size());
-            double spread = close.stream().mapToDouble(at -> at.distanceTo(them)).max().orElse(0);
+            var nearby = mobs.stream().map(Entity::position).filter(at -> at.distanceTo(lead) < 8).toList();
+            Vec3 them = nearby.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / nearby.size());
+            double spread = nearby.stream().mapToDouble(at -> at.distanceTo(them)).max().orElse(0);
             Vec3 line = new Vec3(them.x - me.x, 0, them.z - me.z);
             Vec3 along = line.length() < 1.0E-3 ? new Vec3(0, 0, -1) : line.normalize();
             Vec3 across = new Vec3(-along.z, 0, along.x);
@@ -637,8 +648,14 @@ public final class PasserRecording implements FabricClientGameTest {
                     : them.subtract(along.scale(back)).add(across.scale(-0.9)).add(0, 1.7, 0);
             // 头顶留出说话气泡的地方。
             Vec3 wantAim = them.add(0, 1.3, 0);
-            eye.at = eye.at == null ? wantAt : eye.at.add(wantAt.subtract(eye.at).scale(SMOOTH));
-            eye.aim = eye.aim == null ? wantAim : eye.aim.add(wantAim.subtract(eye.aim).scale(SMOOTH));
+            if (close) {
+                Vec3 beside = shot == Shot.SIDE ? across : along.add(across.scale(0.35)).normalize();
+                wantAt = them.add(beside.scale(CLOSE)).add(0, 1.2, 0);
+                wantAim = them.add(0, 1.0, 0);
+            }
+            double smooth = close ? CLOSE_SMOOTH : SMOOTH;
+            eye.at = eye.at == null ? wantAt : eye.at.add(wantAt.subtract(eye.at).scale(smooth));
+            eye.aim = eye.aim == null ? wantAim : eye.aim.add(wantAim.subtract(eye.aim).scale(smooth));
             Vec3 view = eye.aim.subtract(eye.at);
             float yaw = (float) Math.toDegrees(Math.atan2(-view.x, view.z));
             float pitch = (float) -Math.toDegrees(Math.atan2(view.y, view.horizontalDistance()));
