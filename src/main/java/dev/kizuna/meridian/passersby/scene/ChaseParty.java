@@ -159,7 +159,7 @@ public final class ChaseParty extends PasserGroup {
             var tier = i == 0 ? HumanoidTier.WANDERING_QI : HumanoidTier.MORTAL;
             send(taken.get(i), new HumanoidVisitors.Guest<>(EntityTypes.VINDICATOR, tier), TRACK).ifPresent(mob -> {
                 (innocent ? PasserSkins.HIRED_THUG : PasserSkins.PAWNSHOP_GUARD).dress(mob);
-                (innocent ? PasserArms.AXE : PasserArms.SABER).hand(mob);
+                (innocent ? PasserArms.THUG : PasserArms.SABER).hand(mob);
                 PasserActs.cast(mob);
                 PasserReactions.CHASERS.assign(mob, id().toString());
                 mob.setCustomName(Component.translatable(KEY + (innocent ? "thug" : "guard")));

@@ -14,14 +14,13 @@ import dev.kizuna.meridian.passersby.rules.PasserKind;
 import dev.kizuna.meridian.passersby.world.PasserGroup;
 import dev.kizuna.meridian.story.api.StoryEncounters;
 import dev.kizuna.meridian.story.server.FameRules;
-import java.util.List;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,9 +46,11 @@ public final class RobberGameTest {
         // 剧情进度要过一会儿才读得到，读到以前入不了账。
         waitUntil(test, () -> !famed || renowned(player), () -> place.send(schedule(), PasserKind.ROBBERS, group -> {
             test.assertTrue(group.members().size() == 3, "来了 " + group.members().size() + " 个");
-            test.assertTrue(group.members().stream().map(mob -> BuiltInRegistries.ITEM.getKey(mob.getMainHandItem().getItem())
-                    .getPath()).toList().equals(List.of("broad_tipped_steel_saber", "white_wax_staff", "white_wax_staff")),
-                    "手里的兵器不对");
+            for (int i = 0; i < group.members().size(); i++) {
+                var held = group.members().get(i).getMainHandItem();
+                test.assertTrue((i == 0 ? PasserArms.SABER : PasserArms.STAFF).holds(held), "手里的兵器不对：" + held);
+                test.assertTrue(group.members().get(i).getDropChances().byEquipment(EquipmentSlot.MAINHAND) > 0, "打倒了不掉兵器");
+            }
             everySecond(test, group);
             // 远远看得见头目掂钱袋，揣好了才往前走，才看见人。
             Mob boss = group.members().getFirst();
