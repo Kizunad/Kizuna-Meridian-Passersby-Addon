@@ -1,7 +1,10 @@
 package dev.kizuna.meridian.passersby;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
+import dev.kizuna.meridian.passersby.api.RoadCallers;
 import dev.kizuna.meridian.passersby.rules.PasserSettings;
+import dev.kizuna.meridian.passersby.scene.Convoy;
+import dev.kizuna.meridian.passersby.scene.RobberGang;
 import dev.kizuna.meridian.passersby.scene.Stroller;
 import dev.kizuna.meridian.passersby.world.PasserSchedule;
 import dev.kizuna.meridian.story.api.StoryEncounters;
@@ -9,6 +12,8 @@ import dev.kizuna.meridian.vanilla.fabric.LethalHitVeto;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -21,6 +26,17 @@ import net.minecraft.world.entity.Mob;
 /** 路过的江湖人：路上时不时有人走过，各有各的事。 */
 public final class PassersbyMod implements ModInitializer {
     public static final String MOD_ID = "meridian_passersby";
+    /** 玩家死定了、身上的东西还没掉的那一刻。 */
+    @FunctionalInterface
+    public interface Falling {
+        void falling(ServerPlayer player);
+    }
+
+    public static final Event<Falling> FALLING = EventFactory.createArrayBacked(Falling.class, listeners -> player -> {
+        for (Falling listener : listeners) {
+            listener.falling(player);
+        }
+    });
     private static final String CONFIG = "meridian-passersby.toml";
 
     @Override
@@ -32,8 +48,13 @@ public final class PassersbyMod implements ModInitializer {
         PasserActs.register();
         PasserReactions.register();
         Stroller.register();
-        var schedule = new PasserSchedule(PasserSettings.load(FabricLoader.getInstance().getConfigDir().resolve(CONFIG)));
+        Convoy.register();
+        var settings = PasserSettings.load(FabricLoader.getInstance().getConfigDir().resolve(CONFIG));
+        RobberGang.define();
+        RoadTimeline.register();
+        var schedule = new PasserSchedule(settings);
         ServerTickEvents.END_SERVER_TICK.register(schedule::tick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> RoadCallers.settle());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> schedule.clear());
         attend(schedule);
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) ->
@@ -53,10 +74,14 @@ public final class PassersbyMod implements ModInitializer {
         // 通用反应动手以前先问：这一下归不归他们自己的戏接（劫道的、追兵和玩家打的那一场）。
         HumanoidReactions.STRUCK.register((mob, attacker, source) -> schedule.handles(mob, attacker));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-            if (entity instanceof Mob mob && source.getEntity() instanceof ServerPlayer killer) {
-                schedule.slain(mob, killer);
+            if (entity instanceof Mob mob) {
+                if (source.getEntity() instanceof ServerPlayer killer) {
+                    schedule.slain(mob, killer);
+                }
+                schedule.died(mob);
             }
         });
+        FALLING.register(schedule::falling);
         LethalHitVeto.register(new LethalHitVeto() {
             @Override
             public boolean protects(Hit hit) {

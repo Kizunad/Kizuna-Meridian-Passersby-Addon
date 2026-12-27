@@ -3,7 +3,8 @@
   "package": "dev.kizuna.meridian.passersby.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "DisplayInvoker"
+    "DisplayInvoker",
+    "PlayerDeathMixin"
   ],
   "injectors": {
     "defaultRequire": 1

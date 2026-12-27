@@ -1,0 +1,16 @@
+{
+  "scope": "place",
+  "sets": "meridian_passersby:stand_aside",
+  "radius": 384,
+  "tone": "kind",
+  "starts": [
+    {
+      "deed": "meridian_passersby:robber_spared_again",
+      "after": [
+        0,
+        0
+      ]
+    }
+  ],
+  "lasts": 10
+}

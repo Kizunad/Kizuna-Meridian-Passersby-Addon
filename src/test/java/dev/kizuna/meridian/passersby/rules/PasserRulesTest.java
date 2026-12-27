@@ -62,6 +62,24 @@ public final class PasserRulesTest {
     }
 
     @Test
+    public void convoysKeepToTheRoads() {
+        assertTrue(PasserRules.weights(DEFAULTS, Hour.DAY, Way.HIGHWAY, true).get(PasserKind.CONVOY)
+                > PasserRules.weights(DEFAULTS, Hour.DAY, Way.FOOTPATH, true).get(PasserKind.CONVOY));
+        assertFalse(PasserRules.weights(DEFAULTS, Hour.DAY, Way.WILD, true).containsKey(PasserKind.CONVOY));
+        assertFalse(PasserRules.weights(DEFAULTS, Hour.NIGHT, Way.HIGHWAY, true).containsKey(PasserKind.CONVOY));
+    }
+
+    @Test
+    public void aQuietRoadHasNoRobbersAndMoreTraffic() {
+        var usual = PasserRules.weights(DEFAULTS, Hour.DAY, Way.HIGHWAY, true);
+        var quiet = PasserRules.quietened(usual);
+        assertFalse(quiet.containsKey(PasserKind.ROBBERS));
+        assertTrue(quiet.get(PasserKind.STROLLER) > usual.get(PasserKind.STROLLER));
+        assertTrue(quiet.get(PasserKind.CONVOY) > usual.get(PasserKind.CONVOY));
+        assertEquals(usual.get(PasserKind.CHASE), quiet.get(PasserKind.CHASE));
+    }
+
+    @Test
     public void clockSplitsIntoDayDuskNight() {
         assertEquals(Hour.DAY, PasserRules.hour(0));
         assertEquals(Hour.DUSK, PasserRules.hour(12_500));

@@ -15,8 +15,11 @@ public final class PasserRules {
     /** 黄昏后闲人和买卖剩几成。 */
     private static final double DUSK_SHARE = 0.4;
     private static final double TRADE_ON_HIGHWAY = 1.4;
+    /** 镖队牵着牲口，走官道，少走小路，不穿野地。 */
+    private static final double CONVOY_ON_FOOTPATH = 0.4;
     private static final double DANGER_ON_HIGHWAY = 0.5;
     private static final double DANGER_ON_FOOTPATH = 1.5;
+    private static final double QUIET_ROAD = 1.5;
 
     /** 从世界时辰看出来的三段。 */
     public enum Hour { DAY, DUSK, NIGHT }
@@ -72,6 +75,17 @@ public final class PasserRules {
         return weights;
     }
 
+    /** 头目死了、路上清静的那几日：没有劫道的，闲人和镖队多起来。 */
+    public static Map<PasserKind, Double> quietened(Map<PasserKind, Double> weights) {
+        Map<PasserKind, Double> quiet = new EnumMap<>(PasserKind.class);
+        weights.forEach((kind, weight) -> {
+            if (kind != PasserKind.ROBBERS) {
+                quiet.put(kind, kind == PasserKind.STROLLER || kind == PasserKind.CONVOY ? weight * QUIET_ROAD : weight);
+            }
+        });
+        return quiet;
+    }
+
     /** 按比重抽一种，roll 在 0–1 之间；没有可出的为空。 */
     public static Optional<PasserKind> draw(Map<PasserKind, Double> weights, double roll) {
         double left = roll * weights.values().stream().mapToDouble(Double::doubleValue).sum();
@@ -102,6 +116,13 @@ public final class PasserRules {
         // 官道上买卖多、劫道的少，小路上反过来。
         if (kind == PasserKind.SCRAP_BUYER) {
             return way == Way.HIGHWAY ? TRADE_ON_HIGHWAY : 1;
+        }
+        if (kind == PasserKind.CONVOY) {
+            return switch (way) {
+                case HIGHWAY -> TRADE_ON_HIGHWAY;
+                case FOOTPATH -> CONVOY_ON_FOOTPATH;
+                case WILD -> 0;
+            };
         }
         if (kind != PasserKind.ROBBERS) {
             return 1;

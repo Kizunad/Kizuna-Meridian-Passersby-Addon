@@ -112,6 +112,12 @@ public abstract class PasserGroup {
     /** 其中一个死在这名玩家手里。 */
     public abstract void slain(Mob mob, ServerPlayer killer);
 
+    /** 其中一个死了，不论死在谁手里；东西已经落地。 */
+    public void died(Mob mob) { }
+
+    /** 这名玩家死定了，身上的东西还没掉。 */
+    public void falling(ServerPlayer player) { }
+
     /** 这名玩家是不是正和这拨人谈着、打着；是的话别的来客先不来。 */
     public boolean engages(ServerPlayer player) {
         return false;
@@ -145,10 +151,23 @@ public abstract class PasserGroup {
         return List.copyOf(members);
     }
 
+    /** 是不是这一拨的，跟着走的牲口也算。 */
+    public boolean has(Mob mob) {
+        return members.contains(mob);
+    }
+
+    /** 人都走光了，还有没有留在场上要收拾的。 */
+    protected boolean lingering() {
+        return false;
+    }
+
+    /** 人刚被 {@link #dismiss} 撤掉，跟着的一并收掉。 */
+    protected void dismissed() { }
+
     /** 人都不在了。 */
     public final boolean over() {
         members.removeIf(Entity::isRemoved);
-        return members.isEmpty();
+        return members.isEmpty() && !lingering();
     }
 
     /** 让一个人在 feet 现身，从这一趟的现身处起沿路走；站不下、走不通时为空。 */
@@ -182,9 +201,14 @@ public abstract class PasserGroup {
         }
         members.clear();
         strays.clear();
+        dismissed();
     }
 
     protected final void say(Mob speaker, ServerPlayer player, String key, Object... words) {
-        HumanoidSpeech.SPOKE.invoker().spoke(speaker, player, Component.translatable(key, words));
+        say(speaker, player, Component.translatable(key, words));
+    }
+
+    protected final void say(Mob speaker, ServerPlayer player, Component line) {
+        HumanoidSpeech.SPOKE.invoker().spoke(speaker, player, line);
     }
 }

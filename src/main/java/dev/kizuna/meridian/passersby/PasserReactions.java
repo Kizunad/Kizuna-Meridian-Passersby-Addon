@@ -12,6 +12,8 @@ import net.minecraft.world.entity.Mob;
 public enum PasserReactions {
     STROLLER("stroller", Kind.FLEE),
     SCRAP_BUYER("scrap_buyer", Kind.GUARD_PLEAD),
+    CONVOY("convoy", Kind.GUARD_PLEAD),
+    CONVOY_GUARD("convoy_guard", Kind.FIGHT),
     WOUNDED("wounded", Kind.FLEE),
     /** 被追杀的那个；他挨了玩家的打，连玩家一起躲。 */
     RUNAWAY("runaway", Kind.FLEE),

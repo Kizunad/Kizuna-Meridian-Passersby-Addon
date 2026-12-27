@@ -4,12 +4,19 @@ import static org.apache.commons.lang3.Validate.isTrue;
 
 import dev.kizuna.meridian.config.TomlFile;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
+import dev.kizuna.meridian.merchants.api.TravellingStalls;
+import dev.kizuna.meridian.passersby.api.RoadCallers;
+import dev.kizuna.meridian.passersby.api.RoadCargo;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
+import dev.kizuna.meridian.passersby.rules.PasserRules;
 import dev.kizuna.meridian.passersby.rules.PasserSettings;
 import dev.kizuna.meridian.passersby.world.PasserGroup;
+import dev.kizuna.meridian.passersby.world.PasserRoute;
 import dev.kizuna.meridian.passersby.world.PasserSchedule;
 import dev.kizuna.meridian.story.api.StoryEncounters;
 import dev.kizuna.meridian.story.server.FameRules;
+import dev.kizuna.meridian.timeline.fabric.Timeline;
+import dev.kizuna.meridian.timeline.server.Report;
 import dev.kizuna.playeranimation.client.PlayerAnimationClient;
 import dev.kizuna.playeranimation.client.PlayerPlayback;
 import java.io.IOException;
@@ -23,7 +30,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -47,6 +56,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.equine.Mule;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -70,11 +80,16 @@ public final class PasserRecording implements FabricClientGameTest {
     private static final int SETTLE = 40;
     /** 每段换一块没人去过的地。 */
     private static final int APART = 640;
+    /** 挨着路时往南挪多远、最多试几处；各段沿东西向排开，挪了也碰不上别段。 */
+    private static final int ASIDE = 160;
+    private static final int SHIFTS = 4;
     private static final int LIMIT = 2400;
     /** 放不出人是场子有毛病，不用等那么久。 */
     private static final int ARRIVAL = 200;
     /** 走开以后再跟拍这么久。 */
     private static final int WALK_OFF = 100;
+    /** 搭伴走这么久，够听两句闲话。 */
+    private static final int COMPANY = 860;
     /** 挨了打以后跟拍这么久。 */
     private static final int FLIGHT = 140;
     private static final double SMOOTH = 0.12;
@@ -103,6 +118,26 @@ public final class PasserRecording implements FabricClientGameTest {
     private static final List<String> FAULTS = new ArrayList<>();
 
     private enum Shot { SIDE, FRONT }
+
+    static {
+        // 录像里的货就是包里的钻石，别的段不发钻石。
+        RoadCargo.register(new RoadCargo.Source() {
+            @Override
+            public Optional<ItemStack> carried(ServerPlayer player) {
+                int slot = player.getInventory().findSlotMatchingItem(new ItemStack(Items.DIAMOND));
+                return slot < 0 ? Optional.empty() : Optional.of(player.getInventory().getItem(slot).copy());
+            }
+
+            @Override
+            public Optional<ItemStack> surrender(ServerPlayer player, UUID robber, RoadCargo.Loss how) {
+                return Optional.of(player.getInventory().removeItemNoUpdate(
+                        player.getInventory().findSlotMatchingItem(new ItemStack(Items.DIAMOND))));
+            }
+
+            @Override
+            public void dropped(ServerPlayer owner, ItemStack cargo) { }
+        });
+    }
 
     private PasserSchedule schedule;
     private PasserSchedule guilty;
@@ -137,6 +172,21 @@ public final class PasserRecording implements FabricClientGameTest {
             slot = film(new Take(context, host, "struck-runaway", slot), PasserKind.CHASE, schedule, this::struckRunaway,
                     "gesture_react_panic");
             slot = film(new Take(context, host, "struck-chaser", slot), PasserKind.CHASE, guilty, this::struckChaser);
+            slot = film(new Take(context, host, "convoy-trade", slot).from(FAR_OFF), PasserKind.CONVOY, schedule, this::trade,
+                    "idle_passer_convoy_lead", "idle_passer_convoy_rest", "gesture_passer_convoy_show");
+            slot = film(new Take(context, host, "convoy-walk", slot), PasserKind.CONVOY, schedule, this::walkTogether,
+                    "idle_passer_convoy_lead", "idle_passer_convoy_rest");
+            slot = film(new Take(context, host, "convoy-struck", slot), PasserKind.CONVOY, schedule, this::struckMule);
+            slot = film(new Take(context, host, "robbers-return", slot).calling(RoadCallers.ROBBER_RETURN), PasserKind.ROBBERS,
+                    schedule, this::brawl, "gesture_passer_robber_block", "gesture_passer_lackey_limp_off");
+            slot = film(new Take(context, host, "robbers-cargo", slot).calling(RoadCallers.CARGO_ROBBERS), PasserKind.ROBBERS,
+                    schedule, this::handOver);
+            slot = film(new Take(context, host, "robbers-kin", slot).calling(RoadCallers.ROBBER_KIN), PasserKind.ROBBERS,
+                    schedule, this::brawl, "gesture_passer_robber_block", "gesture_passer_lackey_limp_off");
+            slot = film(new Take(context, host, "robbers-truce", slot).after(RoadTimeline.SPARED_AGAIN, RoadTimeline::truce),
+                    PasserKind.ROBBERS, schedule, this::letThrough);
+            slot = film(new Take(context, host, "quiet-road", slot).after(RoadTimeline.SLAIN,
+                    player -> RoadTimeline.quiet(player.level(), player.blockPosition())), PasserKind.STROLLER, schedule, this::news);
             // 名气一涨就一直在，放在最后拍。
             host.runOnServer(server -> makeName(player(server)));
             slot = film(new Take(context, host, "robbers-fame", slot), PasserKind.ROBBERS, schedule, this::renowned,
@@ -226,6 +276,79 @@ public final class PasserRecording implements FabricClientGameTest {
         take.idle(60);
         take.wear(0);
         take.walkOff();
+    }
+
+    /** 叫住商人看一样货，再告辞，拍他们牵着骡子走远。 */
+    private void trade(Take take) {
+        take.near(8);
+        take.talk(1);
+        take.idle(110);
+        take.click("convoy.option.goods");
+        take.idle(120);
+        host(take, server -> TravellingStalls.close(player(server), take.group.members().get(1)));
+        take.walkOff();
+        take.idle(WALK_OFF);
+    }
+
+    /** 搭伴走一段：玩家跟在商人边上，听他们说两句。 */
+    private void walkTogether(Take take) {
+        take.near(8);
+        take.talk(1);
+        take.idle(60);
+        take.click("convoy.option.join");
+        take.focus = 1;
+        for (int tick = 0; tick < COMPANY; tick++) {
+            host(take, server -> {
+                var merchant = take.group.members().get(1);
+                var player = player(server);
+                if (player.distanceTo(merchant) > REACH) {
+                    Vec3 beside = merchant.position().add(merchant.getForward().horizontal().normalize().yRot((float) (Math.PI / 2)).scale(2));
+                    player.teleportTo(server.overworld(), beside.x, merchant.getY(), beside.z, Set.of(), merchant.getYRot(), 0F, false);
+                }
+            });
+            take.frame();
+        }
+    }
+
+    /** 打了骡子一下，两名镖师都过来。 */
+    private void struckMule(Take take) {
+        take.near(8);
+        take.idle(20);
+        host(take, server -> {
+            var player = player(server);
+            var mule = server.overworld().getEntitiesOfClass(Mule.class, player.getBoundingBox().inflate(16), take.group::has).getFirst();
+            player.swing(InteractionHand.MAIN_HAND, true /* updateSelf */);
+            mule.hurtServer(server.overworld(), server.overworld().damageSources().playerAttack(player), 1);
+        });
+        take.idle(FLIGHT);
+    }
+
+    /** 带着货碰上劫匪：听他们要货，放下，看他们走。 */
+    private void handOver(Take take) {
+        take.give(new ItemStack(Items.DIAMOND));
+        take.offered("robbers.option.hand_over");
+        take.idle(80);
+        take.click("robbers.option.hand_over");
+        take.walkOff();
+    }
+
+    /** 放过两回的那一带：他们认出人来，不拦。 */
+    private void letThrough(Take take) {
+        take.near(8);
+        take.idle(WALK_OFF * 2);
+        host(take, server -> isTrue(!take.group.engages(player(server)), "说了不拦还拦"));
+    }
+
+    /** 头目刚死的那段路：叫住闲路人，听他说起。 */
+    private void news(Take take) {
+        take.near(8);
+        take.talk();
+        take.idle(WALK_OFF);
+        take.walkOff();
+    }
+
+    private static void host(Take take, Consumer<MinecraftServer> act) {
+        take.host.runOnServer(act::accept);
     }
 
     private void renowned(Take take) {
@@ -337,6 +460,11 @@ public final class PasserRecording implements FabricClientGameTest {
         private boolean rolling;
         private double rollAt = ROLLING;
         private boolean close;
+        /** 开拍以前先记一笔这样的事迹，等路上变成那样。 */
+        private String deed = "";
+        private Predicate<ServerPlayer> changed;
+        /** 冲着人来的哪一拨；空着是平常过路的。 */
+        private String call = "";
 
         Take(ClientGameTestContext context, TestServerContext host, String name, int slot) {
             this.context = context;
@@ -357,6 +485,17 @@ public final class PasserRecording implements FabricClientGameTest {
             return this;
         }
 
+        Take calling(String key) {
+            call = key;
+            return this;
+        }
+
+        Take after(String type, Predicate<ServerPlayer> then) {
+            deed = type;
+            changed = then;
+            return this;
+        }
+
         void film(PasserKind kind, PasserSchedule schedule, Consumer<Take> script, String... expected) {
             try {
                 for (Shot shot : Shot.values()) {
@@ -371,8 +510,16 @@ public final class PasserRecording implements FabricClientGameTest {
                 rowsAt = eyes.get(Shot.SIDE).directory.resolve("frames.tsv");
                 place();
                 CHAT.clear();
+                if (!deed.isEmpty()) {
+                    host.runOnServer(server -> {
+                        var player = player(server);
+                        isTrue(Timeline.record(server, Report.of("passersby/recording/" + name, deed, player.getStringUUID(), "",
+                                Timeline.place(player.level(), player.blockPosition(), ""))), "事迹没记上");
+                    });
+                    until("路上没变样", server -> changed.test(player(server)));
+                }
                 until("没人来", ARRIVAL, server -> {
-                    group = schedule.send(player(server), kind).orElse(null);
+                    group = (call.isEmpty() ? schedule.send(player(server), kind) : schedule.send(player(server), call, "recording/" + call)).orElse(null);
                     return group != null;
                 });
                 cast = host.computeOnServer(server -> group.members().stream().map(Entity::getId).toList());
@@ -410,16 +557,25 @@ public final class PasserRecording implements FabricClientGameTest {
             }
         }
 
-        private void place() {
+        private void stand(int x, int z) {
             host.runOnServer(server -> {
                 var level = server.overworld();
-                int x = APART * slot;
                 // 先生成区块，没加载的区块读高度图只得到世界底。
-                level.getChunk(x >> 4, 0);
-                var ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, 0));
-                player(server).teleportTo(level, x + 0.5, ground.getY(), 0.5, Set.of(), 180F, 0F, false /* resetCamera */);
+                level.getChunk(x >> 4, z >> 4);
+                var ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
+                player(server).teleportTo(level, x + 0.5, ground.getY(), z + 0.5, Set.of(), 180F, 0F, false /* resetCamera */);
             });
-            context.waitTicks(SETTLE * 2);
+        }
+
+        private void place() {
+            // 站到路边、驿站旁，来人就只走那条路，两头都露着就没人来。路要等区块生成了才知道，挨着路就挪一挪。
+            for (int shift = 0; shift < SHIFTS; shift++) {
+                stand(APART * slot, ASIDE * shift);
+                context.waitTicks(SETTLE * 2);
+                if (host.computeOnServer(server -> PasserRoute.way(player(server)) == PasserRules.Way.WILD)) {
+                    break;
+                }
+            }
             String tag = "passer_camera_" + slot;
             // 盔甲架的标记位只能靠 NBT 设。
             host.runOnServer(server -> {
@@ -470,7 +626,11 @@ public final class PasserRecording implements FabricClientGameTest {
         }
 
         void talk() {
-            host.runOnServer(server -> group.talk(player(server), group.members().getFirst()));
+            talk(0);
+        }
+
+        void talk(int member) {
+            host.runOnServer(server -> group.talk(player(server), group.members().get(member)));
             frame();
         }
 

@@ -2,6 +2,7 @@ package dev.kizuna.meridian.passersby.scene;
 
 import dev.kizuna.meridian.passersby.PasserReactions;
 import dev.kizuna.meridian.passersby.PassersbyMod;
+import dev.kizuna.meridian.passersby.RoadTimeline;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
 import dev.kizuna.meridian.passersby.world.PasserRoute;
 import dev.kizuna.meridian.social.Social;
@@ -57,18 +58,26 @@ public final class Stroller extends LonePasser {
         Social.assign(mob, PERSON);
     }
 
-    /** 各行当的闲路人共用一位人物；被叫住时答他这一行自己的那句，别的时候不多话。品性中立，见了兵器也不躲。 */
+    /** 各行当的闲路人共用一位人物；被叫住时说一件附近的新鲜事，没有就答他这一行自己的那句，别的时候不多话。品性中立，见了兵器也不躲。 */
     public static void register() {
         Social.define(new Person(PERSON, Optional.empty(), Leaning.NEUTRAL, Temper.PLAIN, List.of(),
                 (speaker, listener, fact, attitude, pick, args) -> fact == Fact.GREET ? answer(speaker) : Voice.SILENT));
     }
 
-    /** 他是哪一行，记在名字的语言键里。 */
+    /**
+     * 他是哪一行，记在名字的语言键里。头目刚除掉的那几日，叫住谁都先说这件新鲜事；再就是附近正传着的，
+     * 例如哪把神兵换了主。
+     */
     private static Component answer(Mob speaker) {
         if (speaker.getCustomName() != null && speaker.getCustomName().getContents() instanceof TranslatableContents name
                 && name.getKey().endsWith(NAME)) {
             String trade = name.getKey().substring(0, name.getKey().length() - NAME.length());
-            return Component.translatable(trade + ".answer");
+            var level = (ServerLevel) speaker.level();
+            if (RoadTimeline.quiet(level, speaker.blockPosition())) {
+                return Component.translatable(trade + ".quiet_road");
+            }
+            return RoadTimeline.news(level, speaker.blockPosition())
+                    .orElseGet(() -> Component.translatable(trade + ".answer"));
         }
         return Voice.SILENT;
     }

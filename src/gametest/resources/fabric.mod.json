@@ -7,7 +7,10 @@
     "fabric-gametest": [
       "dev.kizuna.meridian.passersby.StrollerGameTest",
       "dev.kizuna.meridian.passersby.LonePasserGameTest",
+      "dev.kizuna.meridian.passersby.ScrollsGameTest",
       "dev.kizuna.meridian.passersby.RobberGameTest",
+      "dev.kizuna.meridian.passersby.RoadCallersGameTest",
+      "dev.kizuna.meridian.passersby.ConvoyGameTest",
       "dev.kizuna.meridian.passersby.ChaseGameTest",
       "dev.kizuna.meridian.passersby.ReactionGameTest"
     ]

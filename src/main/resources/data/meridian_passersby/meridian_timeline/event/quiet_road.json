@@ -1,0 +1,23 @@
+{
+  "scope": "place",
+  "sets": "meridian_passersby:quiet_road",
+  "radius": 384,
+  "tone": "kind",
+  "starts": [
+    {
+      "deed": "meridian_passersby:robber_slain",
+      "after": [
+        0,
+        0
+      ]
+    },
+    {
+      "deed": "meridian_passersby:robber_executed",
+      "after": [
+        0,
+        0
+      ]
+    }
+  ],
+  "lasts": 10
+}

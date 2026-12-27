@@ -2,6 +2,7 @@ package dev.kizuna.meridian.passersby;
 
 import com.mojang.authlib.GameProfile;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidTravels;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
 import dev.kizuna.meridian.passersby.world.PasserGroup;
 import dev.kizuna.meridian.passersby.world.PasserSchedule;
@@ -9,11 +10,15 @@ import dev.kizuna.meridian.technique.fabric.testing.RecordingConnection;
 import dev.kizuna.meridian.technique.fabric.testing.TestPlayers;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -52,6 +57,8 @@ record PasserPlace(GameTestHelper test, ServerPlayer player, RecordingConnection
             Identifier.parse("kizuna_players_animation:stop"));
     /** 测试连接不在服务端的连接列表里，玩家每 tick 的处理由这里替他调。 */
     private static final List<ServerPlayer> LIVE = new ArrayList<>();
+    /** 用过的场地号，各条用例不能重。 */
+    private static final Set<Integer> LANES = new HashSet<>();
     /** 每条用例还在等的事；返回真就算等到了。不续排 runAfterDelay：它边遍历边插入会丢回调。 */
     private static final Map<GameTestHelper, List<BooleanSupplier>> WAITING = new HashMap<>();
 
@@ -65,6 +72,8 @@ record PasserPlace(GameTestHelper test, ServerPlayer player, RecordingConnection
     }
 
     static PasserPlace open(GameTestHelper test, int lane) {
+        // 两条用例同一个场地号，先完的会放掉另一条脚下的区块，人半路就没了。
+        test.assertTrue(LANES.add(lane), "场地号 " + lane + " 已经有用例在用，换一个");
         ServerLevel level = test.getLevel();
         BlockPos column = test.absolutePos(BlockPos.ZERO).offset(APART, 0, APART + lane * LANE);
         int chunkX = SectionPos.blockToSectionCoord(column.getX());
@@ -105,11 +114,20 @@ record PasserPlace(GameTestHelper test, ServerPlayer player, RecordingConnection
 
     /** 外圈区块载完、推进实体以后才有地方现身，每 tick 试一次。 */
     void send(PasserSchedule schedule, PasserKind kind, Consumer<PasserGroup> then) {
+        send(schedule, () -> schedule.send(player, kind), then);
+    }
+
+    /** 同上，放的是登记过、为 event 冲着他来的一拨。 */
+    void send(PasserSchedule schedule, String call, String event, Consumer<PasserGroup> then) {
+        send(schedule, () -> schedule.send(player, call, event), then);
+    }
+
+    private void send(PasserSchedule schedule, Supplier<Optional<PasserGroup>> sending, Consumer<PasserGroup> then) {
         // 用例各用各的调度，挨打、要命的一击这些照模组自己那份一样接上。
         PassersbyMod.attend(schedule);
         PasserGroup[] sent = new PasserGroup[1];
         waitUntil(test, () -> {
-            sent[0] = schedule.send(player, kind).orElse(null);
+            sent[0] = sending.get().orElse(null);
             return sent[0] != null;
         }, () -> then.accept(sent[0]));
     }
@@ -148,10 +166,26 @@ record PasserPlace(GameTestHelper test, ServerPlayer player, RecordingConnection
     /** 等这拨人走到跟前，把玩家挪到他身边。 */
     void meet(PasserGroup group, Consumer<Mob> then) {
         Mob mob = group.members().getFirst();
-        waitUntil(test, () -> mob.isRemoved() || mob.distanceTo(player) <= PASSING, () -> {
-            test.assertFalse(mob.isRemoved(), "人没走到就没了");
+        near(group, mob, () -> {
             player.snapTo(mob.getX() + 2, mob.getY(), mob.getZ(), 90, 0);
             then.accept(mob);
+        });
+    }
+
+    /** 等他走到跟前。半路没了就连怎么没的、走的哪种路、最近到过多近一起报。 */
+    void near(PasserGroup group, Mob mob, Runnable then) {
+        String[] ending = {"没报收场"};
+        double[] closest = {Double.MAX_VALUE};
+        BlockPos from = mob.blockPosition();
+        HumanoidTravels.whenOver(mob.getUUID(), (gone, outcome) -> ending[0] = outcome.name());
+        waitUntil(test, () -> {
+            closest[0] = Math.min(closest[0], mob.distanceTo(player));
+            return mob.isRemoved() || closest[0] <= PASSING;
+        }, () -> {
+            test.assertFalse(mob.isRemoved(), "人没走到就没了：" + ending[0] + "，走" + group.route().way() + "，从 "
+                    + from.toShortString() + " 到 " + mob.blockPosition().toShortString() + "，玩家在 "
+                    + player.blockPosition().toShortString() + "，最近 " + closest[0] + " 格");
+            then.run();
         });
     }
 

@@ -1,0 +1,17 @@
+{
+  "scope": "person",
+  "scene": "meridian_passersby:robber_return",
+  "tone": "hostile",
+  "starts": [
+    {
+      "deed": "meridian_passersby:robber_spared",
+      "after": [
+        3,
+        5
+      ],
+      "cast": "target"
+    }
+  ],
+  "lasts": 10,
+  "hint": "timeline.meridian_passersby.coming.robber_return"
+}

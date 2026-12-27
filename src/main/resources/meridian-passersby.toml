@@ -25,6 +25,8 @@ innocent_share = 0.6
 [weights]
 stroller = 50.0
 scrap_buyer = 25.0
+# 镖队走官道，少走小路，不穿野地。
+convoy = 12.0
 wounded = 15.0
 robbers = 5.0
 chase = 5.0

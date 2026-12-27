@@ -1,0 +1,23 @@
+{
+  "scope": "place",
+  "sets": "meridian_passersby:thin_gang",
+  "radius": 384,
+  "tone": "plain",
+  "starts": [
+    {
+      "deed": "meridian_passersby:robber_slain",
+      "after": [
+        10,
+        10
+      ]
+    },
+    {
+      "deed": "meridian_passersby:robber_executed",
+      "after": [
+        10,
+        10
+      ]
+    }
+  ],
+  "lasts": 10
+}

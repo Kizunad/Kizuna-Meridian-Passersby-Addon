@@ -9,6 +9,8 @@ public enum PasserKind {
     STROLLER("stroller", Mood.IDLE, 1),
     /** 挑担收旧兵器旧衣甲的。 */
     SCRAP_BUYER("scrap_buyer", Mood.TRADE, 1),
+    /** 走官道的镖队：两名镖师护着一位牵骡子的商人。 */
+    CONVOY("convoy", Mood.TRADE, 4),
     /** 带伤往附近聚落走的。 */
     WOUNDED("wounded", Mood.FORTUNE, 1),
     /** 拦路杀人劫财的散匪，一个头目两个喽啰。 */

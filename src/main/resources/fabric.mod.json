@@ -23,10 +23,12 @@
     "meridian_story": "*",
     "meridian_roads": "*",
     "meridian_social": "*",
+    "meridian_timeline": "*",
     "meridian_technique": "*",
     "meridian_humanoid_host": "*",
     "meridian_vanilla_damage": "*",
     "meridian_currency": "*",
+    "meridian_merchants": "*",
     "meridian_mob_inventory": "*",
     "meridian_medical": "*",
     "kizuna_players_animation_mobs": "*"
