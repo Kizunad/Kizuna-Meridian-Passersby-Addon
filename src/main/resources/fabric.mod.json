@@ -31,6 +31,7 @@
     "meridian_merchants": "*",
     "meridian_mob_inventory": "*",
     "meridian_medical": "*",
+    "bs3d_gear": "*",
     "kizuna_players_animation_mobs": "*"
   },
   "mixins": [

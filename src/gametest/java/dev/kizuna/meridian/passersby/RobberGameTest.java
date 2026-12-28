@@ -5,6 +5,7 @@ import static dev.kizuna.meridian.passersby.LonePasserGameTest.cash;
 import static dev.kizuna.meridian.passersby.LonePasserGameTest.schedule;
 import static dev.kizuna.meridian.passersby.LonePasserGameTest.stack;
 import static dev.kizuna.meridian.passersby.PasserPlace.TIMEOUT;
+import static dev.kizuna.meridian.passersby.PasserPlace.assertSet;
 import static dev.kizuna.meridian.passersby.PasserPlace.everySecond;
 import static dev.kizuna.meridian.passersby.PasserPlace.waitUntil;
 import static dev.kizuna.meridian.passersby.PasserPlace.wear;
@@ -50,6 +51,8 @@ public final class RobberGameTest {
                 var held = group.members().get(i).getMainHandItem();
                 test.assertTrue((i == 0 ? PasserArms.SABER : PasserArms.STAFF).holds(held), "手里的兵器不对：" + held);
                 test.assertTrue(group.members().get(i).getDropChances().byEquipment(EquipmentSlot.MAINHAND) > 0, "打倒了不掉兵器");
+                // 头目皮甲，喽啰山贼拼凑甲。
+                assertSet(test, group.members().get(i), i == 0 ? "bs3d_gear:pi_jia_shen" : "bs3d_gear:tie_pian_hu_xin");
             }
             everySecond(test, group);
             // 远远看得见头目掂钱袋，揣好了才往前走，才看见人。

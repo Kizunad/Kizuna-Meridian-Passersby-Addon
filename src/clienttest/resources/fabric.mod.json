@@ -5,7 +5,8 @@
   "environment": "*",
   "entrypoints": {
     "fabric-client-gametest": [
-      "dev.kizuna.meridian.passersby.PasserRecording"
+      "dev.kizuna.meridian.passersby.PasserRecording",
+      "dev.kizuna.meridian.passersby.HitWordsRecording"
     ]
   },
   "depends": {

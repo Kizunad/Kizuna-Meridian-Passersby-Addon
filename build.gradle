@@ -82,8 +82,13 @@ dependencies {
     // 假玩家登录用工作区共用的内存连接。
     gametestImplementation files(kizunaWorkspace.artifact('technique', 'fabric', false).path
             .replace('.jar', '-test-fixtures.jar'))
+    // 核对来人身上穿的甲（运行时由类人附属的硬依赖装入，这里只补编译）。
+    gametestCompileOnly files(kizunaWorkspace.artifact('bs3d', 'server', false))
     // 录像要读客户端正在播的剪辑。
-    clienttestCompileOnly files(kizunaWorkspace.artifact('players-animation', '', false))
+    clienttestCompileOnly files(kizunaWorkspace.artifact('players-animation', '', false),
+            kizunaWorkspace.artifact('vanilla-damage', 'server', false),
+            kizunaWorkspace.artifact('inventory-ui', '', false),
+            kizunaWorkspace.artifact('inventory-ui', 'server', false))
 }
 
 loom {

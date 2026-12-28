@@ -144,6 +144,9 @@ public final class PasserRecording implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (HitWordsRecording.only()) {
+            return;
+        }
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> CHAT.add(message));
         try (var world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();

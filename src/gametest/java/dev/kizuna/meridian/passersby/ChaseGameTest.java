@@ -3,6 +3,7 @@ package dev.kizuna.meridian.passersby;
 import static dev.kizuna.meridian.passersby.LonePasserGameTest.cash;
 import static dev.kizuna.meridian.passersby.LonePasserGameTest.click;
 import static dev.kizuna.meridian.passersby.PasserPlace.TIMEOUT;
+import static dev.kizuna.meridian.passersby.PasserPlace.assertSet;
 import static dev.kizuna.meridian.passersby.PasserPlace.everySecond;
 import static dev.kizuna.meridian.passersby.PasserPlace.waitUntil;
 import static dev.kizuna.meridian.passersby.PasserPlace.wear;
@@ -60,6 +61,10 @@ public final class ChaseGameTest {
             Scene scene = new Scene(test, place, group, group.members().getFirst(), group.members().get(1));
             test.assertTrue(scene.fugitive().getItemBySlot(EquipmentSlot.OFFHAND).is(PasserItems.SEALED_BUNDLE) != innocent,
                     "包袱和有理没理对不上");
+            // 当铺护院穿皮甲；东家雇的打手没配甲。
+            for (Mob chaser : group.members().subList(1, 3)) {
+                assertSet(test, chaser, innocent ? "" : "bs3d_gear:pi_jia_shen");
+            }
             everySecond(test, group);
             waitUntil(test, () -> scene.heard("plea." + (innocent ? "innocent" : "guilty")), () -> then.accept(scene));
         });

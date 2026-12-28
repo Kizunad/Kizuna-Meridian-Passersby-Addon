@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.passersby;
 
 import com.mojang.authlib.GameProfile;
+import dev.kizuna.backpack3d.api.NpcEquipment;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidTravels;
 import dev.kizuna.meridian.passersby.rules.PasserKind;
@@ -22,6 +23,7 @@ import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -201,6 +203,14 @@ record PasserPlace(GameTestHelper test, ServerPlayer player, RecordingConnection
             then.run();
             return true;
         });
+    }
+
+    /** 身上正好是带这一件的四件整套甲；{@code chest} 为空就是一件 BS3D 层上的甲都没有。 */
+    static void assertSet(GameTestHelper test, Mob mob, String chest) {
+        var worn = NpcEquipment.worn(mob).stream()
+                .map(piece -> BuiltInRegistries.ITEM.getKey(piece.stack().getItem()).toString()).toList();
+        test.assertTrue(chest.isEmpty() ? worn.isEmpty() : worn.size() == 4 && worn.contains(chest),
+                mob.getName().getString() + " 该穿「" + chest + "」那一套，实际 " + worn);
     }
 
     /**
